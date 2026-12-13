@@ -21,3 +21,26 @@ After it was made I checked the trail page, and it said Logging was on and multi
 
 ![Trail created](screenshots/s6c-01-trail-created.png)
 ![Multi-region on](screenshots/s6c-02-multi-region-on.png)
+
+12/13/26
+
+Today I tested the trail. The plan was this: sign out, sign back in as steven-admin, wait, then find that new ConsoleLogin in the trail's S3 bucket. If it shows up in the bucket, the trail works.
+
+However, today a problem occurred. I signed out and back in, waited about 15 minutes since CloudTrail doesn't deliver log files right away, then went to my bucket and clicked through the folders, AWSLogs, then my account ID, then CloudTrail, then the region, then the year, month and day. I opened a few of the log files and my login just wasn't in any of them. There were other events in there, so the trail was clearly writing something, but not the one login I was looking for.
+
+I didn't want to just assume the trail was broken, so I'm writing down what I know so far. The trail says it's logging, files are showing up in the bucket, but my specific login isn't there. Later I will digging into where it could have gone.
+
+Time I signed back in: 12/13/26 4:58 PM ET / 21:58 UTC
+
+![Bucket folders](screenshots/s7-01-bucket-folders.png)
+![Log file without login](screenshots/s7-02-log-file-without-login.png)
+
+After a break I tried to find my missing login from before. First I checked the other region folders in the bucket, since I learned my lesson about regions, and I went through us-east-2 and us-east-1, opening 2 log files in each from right after I signed in. I also saw there was a us-west-2 folder, which shows the trail is multi-region. I also thought about time zones, because CloudTrail uses UTC time, and if I signed in at night my time it could've been saved under the next day's folder. So I converted my sign-in time to UTC. I signed in at 4:58 PM ET, which is 21:58 UTC, and that's still 12/13, so the next day's folder wasn't it and I ruled that out.
+
+I still couldn't find it. The trail was clearly writing logs though, because the us-east-1 files had my console session starting at 21:58:58 UTC with stuff like GetAccountInformation and GetCostAndUsage, just no ConsoleLogin. So I wrote down every folder I checked and every theory I had in my journal and in my repo notes.
+
+I'm still not 100% sure why that login didn't show up. Tomorrow I'm going to stop searching for one event and check the health of the whole trail instead, so I know if the problem is the trail or just me looking in the wrong spot.
+
+![Region folders checked](screenshots/s7-03-region-folders-checked.png)
+![Notes on where I looked](screenshots/s7-04-notes-where-i-looked.png)
+
