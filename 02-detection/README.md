@@ -44,3 +44,31 @@ I'm still not 100% sure why that login didn't show up. Tomorrow I'm going to sto
 ![Region folders checked](screenshots/s7-03-region-folders-checked.png)
 ![Notes on where I looked](screenshots/s7-04-notes-where-i-looked.png)
 
+12/16/26 
+
+Today I checked the trail's health with the CLI instead of guessing from the console. CloudShell is still blocked on my new account due to it being “reviewed as a new account”, so I ran everything from the terminal on my mac. First I ran aws sts get-caller-identity to make sure I was signed in as steven-admin and not root.
+
+Then I ran aws cloudtrail trails, which shows how the trail is set up. seclab-trail had IsMultiRegionTrail set to true, LogFileValidationEnabled set to true, and it showed the S3 bucket and the CloudWatch log group it sends to. I also added a sed command at the end that swaps my account ID for X's, so it wouldn't show up in my screenshot.
+
+But that only tells me how the trail is set up, not if it's actually running. So next I ran aws cloudtrail get-trail-status, and islogging came back true. The latestdeliverytime was 4:06 PM, which was only a couple minutes before I checked, and there were no delivery errors.
+So that told me the trail itself is healthy. It covers every region, and it's delivering files to the bucket. Which means the login I couldn't find on 12/13 is more likely a me problem, like looking in the wrong place or the wrong time window, and not the trail being broken. 
+
+![describe-trails](screenshots/s7c-01-describe-trails.png)
+![get-trail-status](screenshots/s7c-02-get-trail-status.png)
+
+4:20 PM signed out of the AWS console (21:20 UTC)
+
+4:22 PM signed back in the console (21:22 UTC)
+
+After a break, I finally proved the trail works. This time I did the test more carefully. I wrote down the time I signed out and signed back in as steven-admin, converted it to UTC so I'd know exactly which date folder to look in, and then waited for the log files to deliver.
+Instead of clicking through every file in the console I used the S3 URI method. However I messed up at first and copied the URI of one file instead of the whole folder, so aws s3 ls only gave me one line back. Once I fixed it to the folder, I could see all the files. Then I downloaded them to my Mac with aws s3 cp and used jq to search all of them at once for ConsoleLogin.
+
+And there it was my ConsoleLogin for steven-admin at 21:22:56 UTC with Success and MFA used, which matched the 4:22 PM I wrote down. That's the proof that my own trail is saving sign-ins to my bucket, and I'm not just relying on event history.
+
+Then I checked CloudWatch Logs too. I went to my log group, seclab-cloudtrail-logs, and filtered for ConsoleLoginby steven-admin, and the same login was there. One thing I noticed is that the timestamp on the outside said 21:25:25, but the eventTime inside said 21:22:56. The outside one is when the log got to CloudWatch and the inside one is when I actually signed in. This matters because my alarms are going to be built off this log group, so if the logs weren't getting here the alarms would never fire.
+
+Looking back the missing login from 12/13 is still not fully explained. But I learned more from that than if it had worked the first time, like checking every region, thinking in UTC, and proving the logging is healthy before blaming it.
+
+![ConsoleLogin in S3](screenshots/s8-01-consolelogin-in-s3.png)
+![Login in CloudWatch Logs](screenshots/s8-02-login-in-cloudwatch.png)
+
