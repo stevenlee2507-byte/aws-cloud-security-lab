@@ -72,3 +72,25 @@ Looking back the missing login from 12/13 is still not fully explained. But I le
 ![ConsoleLogin in S3](screenshots/s8-01-consolelogin-in-s3.png)
 ![Login in CloudWatch Logs](screenshots/s8-02-login-in-cloudwatch.png)
 
+12/17/26
+
+Today I built my first alarm which is for failed console logins. Having CloudTrail record everything is good but nobody at a real company sits there reading logs all day, so you need alerts that tell you when something important happens. A bunch of failed logins in a row can mean someone is trying to guess a password known as brute force attack.
+
+This is how my AWS works. CloudTrail sends logs to my CloudWatch log group, then a metric filter looks for a pattern in those logs, and every time it matches it adds 1 to a metric. Then an alarm watches that metric and if it hits the number I set, it sends a message to an SNS topic, which emails me.
+
+So first I made the SNS topic, seclab-alerts, and subscribed my email to it. I had to go to my inbox and click confirm subscription because if you don't confirm it the emails never actually get sent to you. Then I went to my log group, seclab-cloudtrail-logs, and made a metric filter.
+
+My filter basically means "find every ConsoleLogin where the sign-in failed." It only counts the failed ones, because if I looked for every ConsoleLogin, it would count my normal logins too.I put the metric in a namespace called SecLab and named it FailedConsoleLogins.
+Then I made the alarm, seclab-failed-console-login, which goes off if there's 1 or more in 5 minutes and sends to my SNS topic. I also set missing data to count as good, since no data just means nobody failed a login. At first it showed insufficient data because it was brand new, but then it switched to OK.
+
+![Metric filter](screenshots/s9-01-failed-login-metric-filter.png)
+![Alarm created](screenshots/s9-02-failed-login-alarm-created.png)
+
+After that I built the second alarm which is for anyone using the root account. Back in Phase 1 I made steven-admin so I'd basically never use root so if root ever gets used, that's either me doing something rare on purpose or someone who shouldn't be in my account. I used the same chain as the first alarm, just a different pattern.
+
+This filter catches anything done by root, but it skips events that came from AWS itself, so I don't get alerts for stuff that isn't actually a person using root. If I kept getting emails that didn't matter, I'd probably start ignoring them and then I could miss the real one.
+
+I put it in the SecLab namespace too and named the metric RootAccountUsage. Then I made the alarm, seclab-root-account-usage, which goes off on 1 or more in 5 minutes and sends to the same SNS topic.
+
+![Root metric filter](screenshots/s10-01-root-usage-metric-filter.png)
+![Root alarm created](screenshots/s10-02-root-usage-alarm-created.png)
