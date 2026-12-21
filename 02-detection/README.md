@@ -94,3 +94,25 @@ I put it in the SecLab namespace too and named the metric RootAccountUsage. Then
 
 ![Root metric filter](screenshots/s10-01-root-usage-metric-filter.png)
 ![Root alarm created](screenshots/s10-02-root-usage-alarm-created.png)
+
+12/19/26 
+
+Today I built my fourth alarm and this one is for changes to CloudTrail itself. I think this is one of the most important alarms in the whole lab because if an attacker gets into an account, one of the smartest things they can do is turn off CloudTrail so nothing they do after that gets recorded. Then they basically go invisible. 
+
+First I went into CloudWatch, opened my seclab-cloudtrail-logs log group and made a new metric filter. The filter watches for 5 events: CreateTrail, UpdateTrail, DeleteTrail, StartLogging and StopLogging, so basically anything that creates a trail, changes it, turns it on or off, or deletes it. I named it seclab-cloudtrail-changes, put it in the SecLab namespace like my other alarms, called the metric CloudTrailChanges, and set the metric value to 1 so every time one of those events happens it adds 1.
+
+After that I made the alarm off that metric. I set it to go off if CloudTrailChanges is >= 1 for 1 datapoint within 5 minutes, so even one trail change is enough to set it off. I hooked it up to my email alert like the others. 
+
+![CloudTrail metric filter](screenshots/s13-01-cloudtrail-metric-filter.png)
+![Insufficient data](screenshots/s13-02-cloudtrail-alarm-insufficient-data.png)
+
+Next, I tested the CloudTrail alarm by doing the exact thing an attacker would do. I went to CloudTrail, clicked on seclab-trail, and hit stop logging at 4:33PM. Then I turned it right back on with start logging at 4:35PM. I didn't want to leave it off for long, because while it's off none of my other alarms can see anything either which is exactly why an attacker would do it.
+
+Then I waited. At 4:38PM I got the ALARM email from AWS Notifications, about 5 minutes after I stopped logging. The email said the alarm went from INSUFFICIENT_DATA to ALARM because 1 out of the last 1 datapoints was >= the threshold of 1.0, and it showed the namespace SecLab and the metric CloudTrailChanges, so I know it was my filter that caught it and not something else.
+
+After that I went to event history in CloudTrail to find the proof of what happened.
+
+The time between StopLogging and StartLogging is how long my account wasn't being recorded, which was about 2 minutes. Even though it was me and only for 2 minutes, it shows why this alarm matters so much. Anything someone did in those 2 minutes wouldn't be in my logs at all. In a real attack the security team would want to know right away, so they can turn logging back on fast and look at what the attacker did before and after the gap. The event also tells you who did it and whether they used MFA, which is a big deal, because if it was a real user's account that got stolen, that's where you would start.
+
+![StopLogging event](screenshots/s13-03-stoplogging-event.png)
+![CloudTrail ALARM email](screenshots/s13-04-cloudtrail-alarm-email.png)
