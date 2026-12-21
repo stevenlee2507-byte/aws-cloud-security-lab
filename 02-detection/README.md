@@ -95,6 +95,31 @@ I put it in the SecLab namespace too and named the metric RootAccountUsage. Then
 ![Root metric filter](screenshots/s10-01-root-usage-metric-filter.png)
 ![Root alarm created](screenshots/s10-02-root-usage-alarm-created.png)
 
+12/18/26
+
+Today I tested both of my alarms because an alarm you never tested is basically just a guess. The plan was to trigger each one on purpose and then use the alarm emails as proof that they actually work instead of just assuming they do because they say “ok” in CloudWatch.
+
+For the failed login alarm, I signed out and tried to sign in as steven-admin with the wrong password on purpose. Then I signed back in normally with the right password and my MFA, went to CloudWatch, and just kept refreshing the alarm. The datapoint got logged at 19:42 UTC (2:42 PM my time) with a value of 2.0, so it counted both of my wrong password tries. Then at 2:47 PM it switched from “ok” to In alarm and I got the alarm email for seclab-failed-console-login. 
+
+For the root alarm, I signed out of steven-admin and signed in as root with my MFA. I clicked "Account" in the top right just to do one small thing that doesn't change anything, and then I signed right back out. The datapoint came in at 19:48 UTC with a value of 1.0, and at 2:53 PM I got the ALARM email for seclab-root-account-usage. 
+
+In real companies testing alerts like this is a normal thing, because sometimes alarms get set up wrong and nobody knows until a real attack happens and nothing goes off. It could be a typo in the filter, the wrong region, or an email subscription that never got confirmed. 
+
+![Failed login ALARM email](screenshots/s11-01-failed-login-alarm-email.png)
+![Root ALARM email](screenshots/s11-02-root-alarm-email.png)
+
+After that I built a third alarm for IAM policy changes. If someone gets into an account, one of the first things they usually do is give themselves more permissions like attaching an admin policy to a user or making a new policy version that lets them do everything. So I realized I needed an alarm for policy change. 
+
+First I went to the seclab-cloudtrail-logs log group and made a metric filter called seclab-iam-policy-changes-filter. The filter pattern for this one is way longer than the other two, because there are a lot of different ways to change a policy. If any of those policy changes happen it adds 1 to the metric. Then I made an alarm off of it called seclab-iam-policy-changes, with the same setup as the others: Sum, 5 min, >= 1, sending to my email.
+
+Then I tested it in a safe way. I made a test policy called seclab-test-policy and I didn't attach it to anything. Then I deleted it right after. That made 2 events, a CreatePolicy and a DeletePolicy, and the datapoint at 20:07 UTC came in at 2.0, which matches. At 3:12 PM I got the ALARM email. One thing I thought was interesting is that IAM is a global service, so those events get logged as us-east-1. My alarm is in Ohio though, and it still caught them, because my multi-region trail sends everything into the same log group.
+
+In real companies you wouldn't test an alarm by actually giving someone admin, you'd use a fake policy like this and clean it up right after. 
+
+![IAM policy metric filter](screenshots/s12-01-iam-policy-metric-filter.png)
+![IAM ALARM email](screenshots/s12-02-iam-alarm-email.png)
+
+
 12/19/26 
 
 Today I built my fourth alarm and this one is for changes to CloudTrail itself. I think this is one of the most important alarms in the whole lab because if an attacker gets into an account, one of the smartest things they can do is turn off CloudTrail so nothing they do after that gets recorded. Then they basically go invisible. 
