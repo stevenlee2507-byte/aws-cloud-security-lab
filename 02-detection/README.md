@@ -141,3 +141,26 @@ The time between StopLogging and StartLogging is how long my account wasn't bein
 
 ![StopLogging event](screenshots/s13-03-stoplogging-event.png)
 ![CloudTrail ALARM email](screenshots/s13-04-cloudtrail-alarm-email.png)
+
+12/21/26 
+
+Today I built my fifth alarm which is for security group changes. Security groups are basically firewalls for stuff in AWS, they decide what traffic is allowed to get in and out. If someone opens a security group up to the whole internet, like letting anyone try to connect with SSH on port 22, thats a really easy way for something to get attacked. Attackers also sometimes change security groups after they get in so they can keep a way back in so it’s important to alert anytime a security group changes.
+
+First I went into CloudWatch, opened my seclab-cloudtrail-logs log group, and made a new metric filter called seclab-security-group-changes. The pattern looks for 6 events: AuthorizeSecurityGroupIngress, AuthorizeSecurityGroupEgress, RevokeSecurityGroupIngress, RevokeSecurityGroupEgress, CreateSecurityGroup and DeleteSecurityGroup. Basically if a security group gets made, deleted, or has a rule added or taken away, it counts. I put the metric in my SecLab namespace and called it SecurityGroupChanges with a metric value of 1 and I left the default value empty like my other alarms.
+
+Then I made the alarm off that metric, also named seclab-security-group-changes. Its set to Sum over 5 minutes and goes off if the count is >= 1, and it sends to my seclab-alerts SNS topic like the other 4. Right after I made it, it showed Insufficient data, which is normal since nothing had changed yet.
+
+To test it I went into EC2 and made a temporary security group called seclab-test-sg, added an inbound HTTPS rule from My IP, and then deleted the group. After a few minutes the alarm went from INSUFFICIENT_DATA -> ALARM and I got the email at 2:42PM. Thats 5 alarms built and tested now.
+
+![Security group metric filter](screenshots/s14-01-security-group-metric-filter.png)
+![Security group ALARM email](screenshots/s14-02-security-group-alarm-email.png)
+
+Right after that I built my sixth alarm, for S3 bucket policy changes. A bucket policy is what decides who's allowed to get into a bucket, so if someone changes it they could make a bucket public without anyone noticing. Public buckets are one of the most common ways companies leak data like customer info just sitting out on the internet for anyone to download. 
+
+The metric filter for this one is called seclab-s3-bucket-policy. Its a little different from my other ones because it has 2 parts. First it checks that the event came from S3 with $.eventSource = s3.amazonaws.com, and then it looks for any of these 9 events: PutBucketAcl, PutBucketPolicy, PutBucketCors, PutBucketLifecycle, PutBucketReplication, DeleteBucketPolicy, DeleteBucketCors, DeleteBucketLifecycle and DeleteBucketReplication. I put it in the SecLab namespace as S3BucketPolicyChanges with a metric value of 1.
+
+Then I made the alarm seclab-s3-bucket-policy, same settings as the others, Sum over 5 minutes, >= 1, and sent it to seclab-alerts. Now my alarms page shows all 6. The 3 I tested on 12/18 are back to OK, the CloudTrail one and the new S3 one are on Insufficient data, and the security group one was still In alarm from the test I just did.
+
+![S3 metric filter](screenshots/s15-01-s3-metric-filter.png)
+![S3 alarm created](screenshots/s15-02-s3-alarm-created.png)
+
